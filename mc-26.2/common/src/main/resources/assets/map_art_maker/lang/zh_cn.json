@@ -19,5 +19,6 @@
   "message.map_art_maker.drop_unreadable": "无法读取该文件。",
   "message.map_art_maker.drop_too_large": "该文件超过了8MB。",
   "message.map_art_maker.drop_not_image": "该文件不是图片。",
-  "message.map_art_maker.upload_failed": "上传失败，请重试。"
+  "message.map_art_maker.upload_failed": "上传失败，请重试。",
+  "message.map_art_maker.rate_limited": "请求受限(429)，可拖入图片。"
 }

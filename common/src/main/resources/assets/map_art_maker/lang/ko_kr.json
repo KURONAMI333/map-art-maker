@@ -19,5 +19,6 @@
   "message.map_art_maker.drop_unreadable": "그 파일을 읽을 수 없습니다.",
   "message.map_art_maker.drop_too_large": "그 파일은 8MB를 초과합니다.",
   "message.map_art_maker.drop_not_image": "그 파일은 이미지가 아닙니다.",
-  "message.map_art_maker.upload_failed": "업로드에 실패했습니다. 다시 시도하세요."
+  "message.map_art_maker.upload_failed": "업로드에 실패했습니다. 다시 시도하세요.",
+  "message.map_art_maker.rate_limited": "요청 제한(429). 파일 드롭 가능"
 }

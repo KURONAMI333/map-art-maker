@@ -32,6 +32,9 @@ public final class ModNetwork {
     /** How far a player may stand from the block and still drive it. */
     static final double REACH_SQUARED = 64.0D;
 
+    public static final String RATE_LIMITED_KEY = "message.map_art_maker.rate_limited";
+    public static final String RATE_LIMITED_FALLBACK = "Rate-limited (429). Drop file.";
+
     /** Downloads must never run on the server thread. One shared, daemon, bounded pool. */
     private static final Executor DOWNLOADS = Executors.newFixedThreadPool(2, runnable -> {
         Thread thread = new Thread(runnable, "map-art-maker-download");
@@ -86,7 +89,7 @@ public final class ModNetwork {
                     try {
                         return ImageFetcher.fetchScaled(url, tilesX, tilesY, ModConfig.allowPrivateHosts());
                     } catch (ImageFetcher.FetchException e) {
-                        throw new CompletionFailure(e.getMessage());
+                        throw new CompletionFailure(e.getMessage(), e.isRateLimited());
                     }
                 }, DOWNLOADS)
                 .whenComplete((pixels, error) -> level.getServer().execute(
@@ -99,7 +102,12 @@ public final class ModNetwork {
         if (error != null) {
             Throwable cause = error instanceof java.util.concurrent.CompletionException ? error.getCause() : error;
             if (cause instanceof CompletionFailure failure) {
-                send(player, false, Component.literal(failure.getMessage()));
+                if (failure.isRateLimited()) {
+                    send(player, false,
+                            Component.translatableWithFallback(RATE_LIMITED_KEY, RATE_LIMITED_FALLBACK));
+                } else {
+                    send(player, false, Component.literal(failure.getMessage()));
+                }
             } else {
                 Constants.LOG.warn("map art generation failed", cause);
                 fail(player, "message.map_art_maker.failed");
@@ -178,8 +186,15 @@ public final class ModNetwork {
 
     /** Carries a player-facing reason out of the download thread. */
     private static final class CompletionFailure extends RuntimeException {
-        private CompletionFailure(String message) {
+        private final boolean rateLimited;
+
+        private CompletionFailure(String message, boolean rateLimited) {
             super(message, null, false, false);
+            this.rateLimited = rateLimited;
+        }
+
+        private boolean isRateLimited() {
+            return rateLimited;
         }
     }
 }

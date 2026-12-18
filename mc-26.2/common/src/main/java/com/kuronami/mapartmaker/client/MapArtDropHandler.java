@@ -2,7 +2,9 @@ package com.kuronami.mapartmaker.client;
 
 import com.kuronami.mapartmaker.mapart.ImageFetcher;
 import com.kuronami.mapartmaker.mapart.LocalMapArtEncoder;
+import com.kuronami.mapartmaker.mapart.MapArtService;
 import com.kuronami.mapartmaker.network.MapArtTilePayload;
+import com.kuronami.mapartmaker.network.ModNetwork;
 import com.kuronami.mapartmaker.platform.Services;
 
 import net.minecraft.client.Minecraft;
@@ -34,6 +36,13 @@ public final class MapArtDropHandler {
         return thread;
     });
 
+    /** Client-side retry path used when a remote server is rate-limited (HTTP 429). */
+    private static final Executor URL_FETCH = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "map-art-maker-client-fetch");
+        thread.setDaemon(true);
+        return thread;
+    });
+
     /** Distinguishes this drop's tiles from a previous, possibly still in-flight, one. */
     private static final AtomicInteger NEXT_TRANSFER_ID = new AtomicInteger();
 
@@ -45,6 +54,17 @@ public final class MapArtDropHandler {
                 .supplyAsync(() -> readAndEncode(path, tiles, dither), ENCODE)
                 .whenComplete((tileBytes, error) -> Minecraft.getInstance().execute(
                         () -> finish(pos, tiles, tileBytes, error)));
+    }
+
+    /**
+     * Multiplayer fallback for a server-side 429: fetch and quantise the image on the player's
+     * own machine, then upload the tiles through the same path as a file drop.
+     */
+    public static void handleUrlFallback(BlockPos pos, String url, int tiles, boolean dither) {
+        CompletableFuture
+                .supplyAsync(() -> fetchAndEncodeUrl(url, tiles, dither), URL_FETCH)
+                .whenComplete((tileBytes, error) -> Minecraft.getInstance().execute(
+                        () -> finishUrl(pos, tiles, tileBytes, error)));
     }
 
     private static byte[][] readAndEncode(Path path, int tiles, boolean dither) {
@@ -65,6 +85,15 @@ public final class MapArtDropHandler {
         }
     }
 
+    private static byte[][] fetchAndEncodeUrl(String url, int tiles, boolean dither) {
+        try {
+            int[] pixels = ImageFetcher.fetchScaled(url, tiles, tiles, false);
+            return MapArtService.quantizeTiles(pixels, tiles, tiles, dither);
+        } catch (ImageFetcher.FetchException e) {
+            throw new UrlFetchFailure(e);
+        }
+    }
+
     private static void finish(BlockPos pos, int tiles, byte[][] tileBytes, Throwable error) {
         if (error != null) {
             Throwable cause = error instanceof CompletionException ? error.getCause() : error;
@@ -81,7 +110,34 @@ public final class MapArtDropHandler {
         if (Minecraft.getInstance().getConnection() == null) {
             return;
         }
+        sendTiles(pos, tiles, tileBytes);
+    }
 
+    private static void finishUrl(BlockPos pos, int tiles, byte[][] tileBytes, Throwable error) {
+        if (error != null) {
+            Throwable cause = error instanceof CompletionException ? error.getCause() : error;
+            if (cause instanceof UrlFetchFailure failure) {
+                ImageFetcher.FetchException fetchException = failure.fetchException;
+                if (fetchException.isRateLimited()) {
+                    MapArtFeedbackHolder.accept(false,
+                            Component.translatableWithFallback(ModNetwork.RATE_LIMITED_KEY,
+                                    ModNetwork.RATE_LIMITED_FALLBACK));
+                } else {
+                    MapArtFeedbackHolder.accept(false, Component.literal(fetchException.getMessage()));
+                }
+            } else {
+                MapArtFeedbackHolder.accept(false, Component.translatable("message.map_art_maker.failed"));
+            }
+            return;
+        }
+
+        if (Minecraft.getInstance().getConnection() == null) {
+            return;
+        }
+        sendTiles(pos, tiles, tileBytes);
+    }
+
+    private static void sendTiles(BlockPos pos, int tiles, byte[][] tileBytes) {
         int transferId = NEXT_TRANSFER_ID.incrementAndGet();
         for (int i = 0; i < tileBytes.length; i++) {
             Services.NETWORK.sendToServer(new MapArtTilePayload(pos, transferId, tiles, i, tileBytes[i]));
@@ -92,6 +148,16 @@ public final class MapArtDropHandler {
     private static final class StageFailure extends RuntimeException {
         StageFailure(String translationKey) {
             super(translationKey, null, false, false);
+        }
+    }
+
+    /** Carries a structured fetch failure out of the URL-fallback thread. */
+    private static final class UrlFetchFailure extends RuntimeException {
+        private final ImageFetcher.FetchException fetchException;
+
+        UrlFetchFailure(ImageFetcher.FetchException fetchException) {
+            super(fetchException.getMessage(), null, false, false);
+            this.fetchException = fetchException;
         }
     }
 }

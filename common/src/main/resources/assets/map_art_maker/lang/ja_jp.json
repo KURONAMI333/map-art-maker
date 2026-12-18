@@ -19,5 +19,6 @@
   "message.map_art_maker.drop_unreadable": "そのファイルを読み込めませんでした。",
   "message.map_art_maker.drop_too_large": "そのファイルは8MBを超えています。",
   "message.map_art_maker.drop_not_image": "そのファイルは画像ではありません。",
-  "message.map_art_maker.upload_failed": "アップロードに失敗しました。もう一度お試しください。"
+  "message.map_art_maker.upload_failed": "アップロードに失敗しました。もう一度お試しください。",
+  "message.map_art_maker.rate_limited": "取得制限(429)。画像ドロップ可"
 }

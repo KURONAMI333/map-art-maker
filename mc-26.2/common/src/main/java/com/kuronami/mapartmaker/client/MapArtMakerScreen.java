@@ -13,6 +13,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
@@ -52,12 +53,13 @@ public class MapArtMakerScreen extends AbstractContainerScreen<MapArtMakerMenu> 
         // 26.x の imageWidth / imageHeight は final。5引数 super で渡す。
         super(menu, inventory, title, MapArtMakerMenu.PANEL_WIDTH, MapArtMakerMenu.PANEL_HEIGHT);
         this.inventoryLabelY = MapArtMakerMenu.INVENTORY_LABEL_Y;
+        MapArtFeedbackHolder.clear();
+        MapArtFeedbackHolder.clearPendingUrlFallback();
     }
 
     @Override
     protected void init() {
         super.init();
-        MapArtFeedbackHolder.clear();
 
         urlBox = new EditBox(font, leftPos + MapArtMakerMenu.URL_BOX_X, topPos + MapArtMakerMenu.URL_BOX_Y,
                 MapArtMakerMenu.URL_BOX_WIDTH, MapArtMakerMenu.URL_BOX_HEIGHT,
@@ -107,7 +109,25 @@ public class MapArtMakerScreen extends AbstractContainerScreen<MapArtMakerMenu> 
         if (url.isEmpty()) {
             return;
         }
+        MapArtFeedbackHolder.clear();
+        final BlockPos requestPos = menu.pos();
+        final int requestTiles = tiles;
+        final boolean requestDither = dither;
+        MapArtFeedbackHolder.setPendingUrlFallback(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.isLocalServer() || mc.gui.screen() != MapArtMakerScreen.this) {
+                return false;
+            }
+            MapArtDropHandler.handleUrlFallback(requestPos, url, requestTiles, requestDither);
+            return true;
+        });
         Services.NETWORK.sendToServer(new CreateMapArtPayload(menu.pos(), url, tiles, tiles, dither));
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        MapArtFeedbackHolder.clearPendingUrlFallback();
     }
 
     /**
@@ -153,6 +173,7 @@ public class MapArtMakerScreen extends AbstractContainerScreen<MapArtMakerMenu> 
      */
     @Override
     public void onFilesDrop(List<Path> paths) {
+        MapArtFeedbackHolder.clearPendingUrlFallback();
         if (paths.isEmpty()) {
             return;
         }

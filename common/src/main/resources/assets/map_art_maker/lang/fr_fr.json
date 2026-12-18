@@ -19,5 +19,6 @@
   "message.map_art_maker.drop_unreadable": "Impossible de lire ce fichier.",
   "message.map_art_maker.drop_too_large": "Ce fichier dépasse 8 Mo.",
   "message.map_art_maker.drop_not_image": "Ce fichier n'est pas une image.",
-  "message.map_art_maker.upload_failed": "L'envoi a échoué. Réessayez."
+  "message.map_art_maker.upload_failed": "L'envoi a échoué. Réessayez.",
+  "message.map_art_maker.rate_limited": "Limite (429). Déposez image."
 }

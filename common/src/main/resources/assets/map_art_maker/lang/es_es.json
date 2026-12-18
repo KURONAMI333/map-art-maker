@@ -19,5 +19,6 @@
   "message.map_art_maker.drop_unreadable": "No se pudo leer ese archivo.",
   "message.map_art_maker.drop_too_large": "Ese archivo pesa más de 8 MB.",
   "message.map_art_maker.drop_not_image": "Ese archivo no es una imagen.",
-  "message.map_art_maker.upload_failed": "La subida no se completó. Inténtalo de nuevo."
+  "message.map_art_maker.upload_failed": "La subida no se completó. Inténtalo de nuevo.",
+  "message.map_art_maker.rate_limited": "Límite (429). Suelta un archivo."
 }
